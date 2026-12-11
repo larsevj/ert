@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal, Self, TypeVar, override
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 from scipy.special import betaincinv, ndtr
+from scipy.stats import truncnorm
 
 from .parsing import ConfigValidationError, ConfigWarning, ErrorInfo
 
@@ -185,8 +186,8 @@ class LogNormalSettings(TransSettingsValidation):
         return np.exp(x * self.std + self.mean)
 
 
-class TruncNormalSettings(TransSettingsValidation):
-    name: Literal["truncated_normal"] = "truncated_normal"
+class _BoundedNormalSettings(TransSettingsValidation):
+    name: str
     mean: float = 0.0
     std: float = 1.0
     min: float = 0.0
@@ -197,7 +198,7 @@ class TruncNormalSettings(TransSettingsValidation):
     def std_must_be_positive(cls, value: float) -> float:
         if value <= 0:
             raise ConfigValidationError(
-                f"Negative STD {value} for truncated normal distribution"
+                f"Negative STD {value} for bounded normal distribution"
             )
         return value
 
@@ -206,9 +207,25 @@ class TruncNormalSettings(TransSettingsValidation):
         if not (self.min < self.max):
             raise ConfigValidationError(
                 f"Minimum {self.min} must be strictly less than"
-                f" the maximum {self.max} for truncated_normal distribution"
+                f" the maximum {self.max} for {self.name} distribution"
             )
         return self
+
+
+class TruncNormalSettings(_BoundedNormalSettings):
+    model_config = {"allow_inf_nan": False}
+    name: Literal["truncated_normal"] = "truncated_normal"
+
+    def transform_numpy(self, x: np.ndarray) -> np.ndarray:
+        a = (self.min - self.mean) / self.std
+        b = (self.max - self.mean) / self.std
+        values = truncnorm.ppf(ndtr(x), a, b, loc=self.mean, scale=self.std)
+        # Roundoff when converting quantiles back to physical units can overshoot.
+        return np.clip(values, self.min, self.max)
+
+
+class ClampedNormalSettings(_BoundedNormalSettings):
+    name: Literal["clamped_normal"] = "clamped_normal"
 
     def transform_numpy(self, x: np.ndarray) -> np.ndarray:
         return np.clip(x * self.std + self.mean, self.min, self.max)
@@ -442,6 +459,7 @@ DistributionSettings = Annotated[
     | ConstSettings
     | NormalSettings
     | TruncNormalSettings
+    | ClampedNormalSettings
     | ErrfSettings
     | DerrfSettings
     | TriangularSettings
@@ -455,6 +473,7 @@ DISTRIBUTION_CLASSES: dict[str, type[DistributionSettings]] = {
     "UNIFORM": UnifSettings,
     "LOGUNIF": LogUnifSettings,
     "TRUNCATED_NORMAL": TruncNormalSettings,
+    "CLAMPED_NORMAL": ClampedNormalSettings,
     "RAW": RawSettings,
     "CONST": ConstSettings,
     "DUNIF": DUnifSettings,

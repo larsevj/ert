@@ -122,11 +122,10 @@ Histogram from values sampled from a lognormal variable specified with log-mean 
 TRUNCATED_NORMAL: Truncated Normal Distribution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The ``TRUNCATED_NORMAL`` keyword is utilized to assign a truncated normal distribution to a variable.
-This distribution works as follows:
-
-   1. Draw a random variable :math:`X \sim N(\mu,\sigma)`.
-   2. Clamp :math:`X` to the interval [min, max].
+``TRUNCATED_NORMAL`` is a normal distribution conditioned on the value being
+between the two limits. It has the same quantiles as fmudesign's four-parameter
+``normal`` distribution. The same seed need not produce the same realizations:
+ERT and fmudesign can use different sampling methods.
 
 Syntax
 ~~~~~~
@@ -136,8 +135,8 @@ Syntax
 
 Parameters
 ~~~~~~~~~~
-- **<mean>**: The mean of the normal distribution prior to truncation.
-- **<standard_deviation>**: The standard deviation of the distribution before truncation.
+- **<mean>**: The mean of the underlying normal distribution.
+- **<standard_deviation>**: The positive standard deviation of the underlying normal distribution.
 - **<min>**: The lower truncation limit.
 - **<max>**: The upper truncation limit.
 
@@ -145,9 +144,41 @@ Example
 ~~~~~~~
 ::
 
-   VAR TRUNCATED_NORMAL 2 0.7 0 4
+   VAR TRUNCATED_NORMAL 0 1 -1 1
 
-.. image:: fig/truncated_ok.png
+The density retains its normal shape between -1 and 1, with no probability
+mass at either limit. The mean and standard deviation of the truncated values
+generally differ from the input mean and standard deviation.
+All four inputs must be finite, and the minimum must be less than the maximum.
+In finite precision, extreme percentiles can round to a limit, and intervals
+that are very narrow relative to the standard deviation can lose accuracy.
+
+CLAMPED_NORMAL: Clamped Normal Distribution
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``CLAMPED_NORMAL`` sets a normal value below the minimum to the minimum,
+and a value above the maximum to the maximum. Values between the limits
+are unchanged. With ``CLAMPED_NORMAL 0 1 -1 1``, about 16% of realizations
+take each limit exactly. An update that moves a value farther beyond a limit
+does not change the value passed to the forward model.
+
+Syntax
+~~~~~~
+::
+
+   VAR CLAMPED_NORMAL <mean> <standard_deviation> <min> <max>
+
+Example
+~~~~~~~
+::
+
+   VAR CLAMPED_NORMAL 2 0.7 0 4
+
+.. image:: fig/clamped_normal.png
+
+Older ERT experiments that used ``TRUNCATED_NORMAL`` retain this clamping
+when reopened or restarted. Use ``CLAMPED_NORMAL`` to reproduce that behaviour
+in a new experiment.
 
 UNIFORM: Uniform Distribution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
