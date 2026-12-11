@@ -177,6 +177,13 @@ def test_that_truncated_normal_requires_finite_parameters(values):
         GenKwConfig._parse_distribution("P", "TRUNCATED_NORMAL", values)
 
 
+def test_that_truncated_normal_rejects_limits_that_coincide_after_standardization():
+    with pytest.raises(ConfigValidationError, match="indistinguishable"):
+        GenKwConfig._parse_distribution(
+            "P", "TRUNCATED_NORMAL", ["1e17", "1", "0", "1"]
+        )
+
+
 def test_that_high_mean_stddev_lognormal_gives_warning():
     mean_log = 4
     stdev_log = 4

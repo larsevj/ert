@@ -72,6 +72,12 @@ def test_that_truncated_normal_matches_fmudesign_at_the_same_quantiles(limits):
     np.testing.assert_allclose(actual, expected)
 
 
+def test_that_wide_truncation_limits_preserve_values_far_into_both_normal_tails():
+    dist = get_distribution("TRUNCATED_NORMAL", [1, 0.05, 0, 10])
+    latents = np.array([-9.0, 8.3, 20.0])
+    np.testing.assert_allclose(dist.transform_numpy(latents), [0.55, 1.415, 2.0])
+
+
 def test_that_clamped_normal_sets_out_of_range_values_to_the_nearest_limit():
     dist = get_distribution("CLAMPED_NORMAL", [10, 2, 9, 14])
     np.testing.assert_array_equal(

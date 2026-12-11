@@ -150,6 +150,8 @@ The density retains its normal shape between -1 and 1, with no probability
 mass at either limit. The mean and standard deviation of the truncated values
 generally differ from the input mean and standard deviation.
 All four inputs must be finite, and the minimum must be less than the maximum.
+The limits must remain distinguishable after subtracting the mean and dividing
+by the standard deviation.
 In finite precision, extreme percentiles can round to a limit, and intervals
 that are very narrow relative to the standard deviation can lose accuracy.
 
@@ -176,9 +178,9 @@ Example
 
 .. image:: fig/clamped_normal.png
 
-Older ERT experiments that used ``TRUNCATED_NORMAL`` retain this clamping
-when reopened or restarted. Use ``CLAMPED_NORMAL`` to reproduce that behaviour
-in a new experiment.
+Reading an older stored ensemble, or restarting ES-MDA from it, retains the
+clamping used by the original experiment. When creating a new experiment from
+a parameter file, use ``CLAMPED_NORMAL`` to reproduce that behaviour.
 
 UNIFORM: Uniform Distribution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -216,10 +216,30 @@ class TruncNormalSettings(_BoundedNormalSettings):
     model_config = {"allow_inf_nan": False}
     name: Literal["truncated_normal"] = "truncated_normal"
 
+    @property
+    def _standardized_limits(self) -> tuple[float, float]:
+        return (self.min - self.mean) / self.std, (self.max - self.mean) / self.std
+
+    @model_validator(mode="after")
+    def distinguishable_limits(self) -> Self:
+        a, b = self._standardized_limits
+        if not a < b:
+            raise ConfigValidationError(
+                f"Truncated normal limits {self.min} and {self.max} are "
+                f"indistinguishable after standardizing with mean {self.mean} "
+                f"and standard deviation {self.std}"
+            )
+        return self
+
     def transform_numpy(self, x: np.ndarray) -> np.ndarray:
-        a = (self.min - self.mean) / self.std
-        b = (self.max - self.mean) / self.std
-        values = truncnorm.ppf(ndtr(x), a, b, loc=self.mean, scale=self.std)
+        a, b = self._standardized_limits
+        x = np.asarray(x, dtype=np.float64)
+        upper = x > 0
+        # Use symmetry to evaluate the smaller tail: ndtr(8.3) rounds to 1.
+        z = truncnorm.ppf(
+            ndtr(-np.abs(x)), np.where(upper, -b, a), np.where(upper, -a, b)
+        )
+        values = self.mean + self.std * np.where(upper, -z, z)
         # Roundoff when converting quantiles back to physical units can overshoot.
         return np.clip(values, self.min, self.max)
 
